@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Native View Attention: Training-Free Ultra-High-Resolution Image Generation in Linear Time</title>
+  <meta name="description" content="Project page for Native View Attention (NVA), a training-free attention operator that counts every image area once, for ultra-high-resolution image generation with diffusion transformers at linear attention cost.">
+  <meta property="og:title" content="Native View Attention (NVA)">
+  <meta property="og:description" content="Training-free ultra-high-resolution image generation in linear time.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://nvattention.github.io/assets/images/overview.jpg">
+  <meta property="og:url" content="https://nvattention.github.io/">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://nvattention.github.io/">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="hero">
+    <div class="container">
+      <p class="venue">Preprint <span>2026</span></p>
+      <h1><span class="project-name">Native View Attention</span><span class="project-title">Training-Free Ultra-High-Resolution<br class="title-break"> Image Generation in Linear Time</span></h1>
+
+      <div class="authors" aria-label="Authors">
+        <span>Xuanming Shang</span>
+        <span>Weijia Zhang</span>
+        <span>Yuehao Liu</span>
+        <span>Xiangxuan Ren</span>
+        <span>Chao Ma</span>
+      </div>
+      <p class="affiliation"><strong>Shanghai Jiao Tong University</strong><span>MoE Key Lab of Artificial Intelligence · Institute of AI</span></p>
+
+      <nav class="links" aria-label="Project links">
+        <span class="disabled-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>Paper (arXiv) <span class="coming-soon">coming soon</span></span>
+        <span class="disabled-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Code <span class="coming-soon">coming soon</span></span>
+        <a href="#bibtex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8H4v8h6v-6H4m14-2h-4v8h6v-6h-6"/></svg>BibTeX</a>
+      </nav>
+    </div>
+
+    <figure class="teaser portrait">
+      <a class="figure-link" href="assets/images/teaser.jpg" target="_blank" rel="noopener" title="Open full-size figure (new tab)"><img src="assets/images/teaser.jpg" width="2010" height="2269" alt="Attention patterns of dense attention, window attention and NVA for one image query at 4096 by 4096, each with a generated image and two zoomed regions."></a>
+      <figcaption><strong>Count every image area once.</strong> At 4096<sup>2</sup>, each image area of the native 1024<sup>2</sup> resolution holds 16 tokens. Dense attention counts every area 16 times, window attention does not count the areas outside its window, and NVA counts every area once.</figcaption>
+    </figure>
+  </header>
+
+  <main id="main">
+    <section id="abstract" class="section abstract-section">
+      <div class="container narrow">
+        <p class="eyebrow">The problem &amp; the idea</p>
+        <h2>Abstract</h2>
+        <p>
+          Diffusion transformers sampled beyond their training resolution lose global structure and produce artifacts, and their attention cost grows quadratically with the number of tokens. We trace both problems to one cause. Attention counts every token once, and in training each token stands for a fixed area of the image. At a higher resolution, the same area is split into many near-identical tokens, so dense attention counts it many times. Comparing attention at both resolutions, we find that the prompt, whose tokens do not multiply, loses most of its attention. Adapting position encodings or sharpening attention does not restore it. Window attention avoids the cost but counts nothing outside its window, so content repeats. We propose <em>Native View Attention</em> (NVA), a training-free attention operator that counts every image area once, as in training. Where detail is not needed, the tokens of an area are pooled into one. Near each token and in the few most relevant distant regions, they are kept and share the count of their area. Pooling also fixes the number of tokens each token attends to, which makes the cost linear. On FLUX.1-dev and Qwen-Image, NVA surpasses prior training-free methods in global fidelity, prompt alignment and human preference, and is the fastest, up to 8.4&times; faster than dense attention at 8192<sup>2</sup>.
+        </p>
+      </div>
+    </section>
+
+    <section class="section tinted">
+      <div class="container two-column">
+        <div>
+          <p class="eyebrow">One cause</p>
+          <h2>The prompt loses its attention</h2>
+          <p>
+            The text makes the miscount measurable, because its tokens do not multiply. On FLUX.1-dev at 4096<sup>2</sup>, under every dense-attention operator except I-Max, the share of an image query's attention that goes to the text falls from about 16% to 2–4%, and attention shifts toward distant regions. Position extrapolation and attention scaling do not change the keys, so they cannot restore it. Window attention loses the attention on distant regions and still lowers the text share by about 6 percentage points.
+          </p>
+        </div>
+        <figure class="compact-figure">
+          <a class="figure-link" href="assets/images/analysis.png" target="_blank" rel="noopener" title="Open full-size figure (new tab)"><img src="assets/images/analysis.png" width="1938" height="1391" loading="lazy" alt="Scatter plot of the change in distant-region and text attention share at 4096 by 4096 relative to native attention, for each training-free method."></a>
+          <figcaption>Change of attention of an image query at 4096<sup>2</sup> on FLUX.1-dev, relative to native 1024<sup>2</sup> attention (origin), under each method's attention operator. I-Max adds 16 copies of the text tokens, which offsets the dilution of the text.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <p class="eyebrow">Inside NVA</p>
+        <h2>The native view at the target resolution</h2>
+        <figure class="paper-figure">
+          <a class="figure-link" href="assets/images/overview.jpg" target="_blank" rel="noopener" title="Open full-size figure (new tab)"><img src="assets/images/overview.jpg" width="2888" height="963" loading="lazy" alt="NVA overview: a cascade from 1024 by 1024 to 4096 by 4096 with routing from native attention, and the key set of one query block."></a>
+          <figcaption>
+            (a) The first stage generates a 1024<sup>2</sup> image. Its latent is upsampled, re-noised and denoised at 4096<sup>2</sup> with NVA, and native attention selects the routed blocks of each query. (b) The key set of one query block. (c) Each key is weighted by the native area it covers, and all keys share one softmax.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section ideas-section">
+      <div class="container">
+        <h2 class="visually-hidden">Key ideas</h2>
+        <div class="idea-grid">
+          <article>
+            <span class="idea-number">01</span><h3>Pooled far field</h3>
+            <p>Most of the image only provides context to a query. There, NVA pools the 16 tokens of each area into one key that counts once, which gives the query the view of the whole image that it had in training.</p>
+          </article>
+          <article>
+            <span class="idea-number">02</span><h3>Near field and routed blocks</h3>
+            <p>Details form near the query, so its near field keeps the target tokens. The few distant regions that the query attends to strongly at the native resolution also keep their target tokens.</p>
+          </article>
+          <article>
+            <span class="idea-number">03</span><h3>One area, one count</h3>
+            <p>Kept tokens share the count of their area, and all keys share one softmax, as in training. The number of keys per query no longer grows with the resolution, so the attention cost is linear.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section tinted">
+      <div class="container">
+        <p class="eyebrow">Reported in the paper</p>
+        <h2>Better images, linear cost</h2>
+        <div class="metric-grid">
+          <article>
+            <strong>133.9</strong>
+            <span>FID on FLUX.1-dev</span>
+            <p>4096<sup>2</sup> · best training-free (next: 136.2)</p>
+          </article>
+          <article>
+            <strong>134.4</strong>
+            <span>FID on Qwen-Image</span>
+            <p>4096<sup>2</sup> · best training-free (next: 137.8)</p>
+          </article>
+          <article>
+            <strong>8.4&times;</strong>
+            <span>faster than dense attention</span>
+            <p>8192<sup>2</sup> on FLUX.1-dev · same cascade</p>
+          </article>
+        </div>
+        <p class="result-note">
+          On Aesthetic-Eval@4096 (195 prompts), NVA leads all training-free methods on both models in FID, IS, CLIP score, HPS and MUSIQ. It is also the fastest training-free method, at 182 s per 4096<sup>2</sup> image on FLUX.1-dev and 561 s on Qwen-Image on one A800 GPU. On FLUX.1-dev, NVA also exceeds the 4K-fine-tuned Diffusion-4K on all seven quality metrics.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <p class="eyebrow">Seeing the details</p>
+        <h2>Qualitative comparison at 4096<sup>2</sup></h2>
+        <figure class="paper-figure">
+          <a class="figure-link" href="assets/images/qualitative_full.jpg" target="_blank" rel="noopener" title="Open full-size figure (new tab)"><img src="assets/images/qualitative.jpg" width="2285" height="2400" loading="lazy" alt="Whole images and 512 by 512 full-resolution crops from training-free methods and NVA on FLUX.1-dev and Qwen-Image."></a>
+          <figcaption>
+            FLUX.1-dev (top two blocks) and Qwen-Image (bottom). In each block, the upper row shows whole images, and the lower row shows the boxed regions as 512<sup>2</sup> crops at full resolution. Click to open the full-size figure.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section tinted">
+      <div class="container two-column">
+        <div>
+          <p class="eyebrow">Linear in tokens</p>
+          <h2>Attention time</h2>
+          <p>
+            From 4096<sup>2</sup> to 16384<sup>2</sup>, each doubling of the side length multiplies the time of an NVA attention layer by 4.1–4.2, close to the factor of 4 of a linear cost. For dense FlashAttention-2, the factor is 16–19. At 16384<sup>2</sup>, one layer takes 0.79 s with NVA and 85.0 s with dense attention. End to end, NVA generates 4096<sup>2</sup> and 8192<sup>2</sup> images on FLUX.1-dev 2.5&times; and 8.4&times; faster than the same cascade with dense attention.
+          </p>
+        </div>
+        <figure class="compact-figure">
+          <a class="figure-link" href="assets/images/efficiency.png" target="_blank" rel="noopener" title="Open full-size figure (new tab)"><img src="assets/images/efficiency.png" width="1980" height="1170" loading="lazy" alt="Log-log plot of the time of one attention layer against resolution for NVA and dense attention."></a>
+          <figcaption>Time of one FLUX.1-dev attention layer on one A800 GPU, on log axes.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="bibtex" class="section">
+      <div class="container narrow">
+        <div class="citation-heading"><div><p class="eyebrow">Reference</p><h2>Cite NVA</h2></div><button id="copy-citation" type="button" hidden>Copy BibTeX</button></div>
+        <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+        <pre><code>@article{shang2026nva,
+  title={Native View Attention: Training-Free Ultra-High-Resolution Image Generation in Linear Time},
+  author={Shang, Xuanming and Zhang, Weijia and Liu, Yuehao and Ren, Xiangxuan and Ma, Chao},
+  journal={arXiv preprint arXiv:XXXX.XXXXX},
+  year={2026}
+}</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p><strong>Native View Attention</strong> · 2026 <span>Shanghai Jiao Tong University</span></p>
+    </div>
+  </footer>
+  <script src="script.js" defer></script>
+</body>
+</html>
